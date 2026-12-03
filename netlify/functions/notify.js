@@ -15,7 +15,7 @@ function countryCodeToFlag(code) {
 
 function parseUserAgent(ua = "") {
   const isBot =
-    /bot|crawler|spider|slurp|googlebot|bingbot|duckduckbot|baiduspider|yandex|facebookexternalhit|whatsapp|telegrambot|linkedinbot|headlesschrome|lighthouse/i.test(
+    /bot|crawler|spider|slurp|googlebot|bingbot|duckduckbot|baiduspider|yandex|facebookexternalhit|whatsapp|telegrambot|linkedinbot|headlesschrome|lighthouse|playwright|puppeteer|selenium/i.test(
       ua
     );
 
@@ -56,6 +56,39 @@ function parseUserAgent(ua = "") {
   else if (/Mobi|Android|iPhone|iPod/i.test(ua)) deviceType = "📱 Mobile";
 
   return { os, browser, deviceType, isBot };
+}
+
+const CLOUD_PROVIDER_REGEX =
+  /google\s*llc|google\s*cloud|amazon|aws|microsoft\s*corp|azure|digitalocean|ovh|hetzner|linode|akamai|vultr|cloudflare|oracle\s*cloud|alibaba|fastly|scaleway|contabo|m247|datacamp|choopa|leaseweb|fly\.io|netlify|vercel|heroku|render|railway|vultr|ionos|aruba|packet|equinix|softlayer|ibm\s*cloud/i;
+
+function classifyVisitor({ isBot, isWebdriver, isp, timezone }) {
+  const isCloud = Boolean(isp && CLOUD_PROVIDER_REGEX.test(isp));
+  const isUtc = timezone === "UTC" || timezone === "Etc/UTC";
+  const reasons = [];
+
+  if (isBot) reasons.push("User-Agent robot");
+  if (isWebdriver) reasons.push("Navigateur automatisé");
+  if (isCloud) reasons.push(`Datacenter ${isp}`);
+  if (isCloud && isUtc) reasons.push("Fuseau UTC");
+
+  if (isBot || isWebdriver || (isCloud && isUtc)) {
+    return {
+      title: "🤖 <b>Visite Bot / Serveur Cloud détectée</b>",
+      badge: `🤖 <b>Profil :</b> Bot / Serveur Cloud probable (${escapeHtml(reasons.join(" + "))})`,
+    };
+  }
+
+  if (isCloud) {
+    return {
+      title: "⚠️ <b>Visite via Serveur Cloud / VPN</b>",
+      badge: `⚠️ <b>Profil :</b> VPN ou Serveur Cloud probable (${escapeHtml(reasons.join(" + "))})`,
+    };
+  }
+
+  return {
+    title: "👀 <b>Nouvelle visite sur ton portfolio</b>",
+    badge: "✅ <b>Profil :</b> Visiteur humain probable",
+  };
 }
 
 function parseNetlifyGeo(headerValue) {
@@ -179,7 +212,7 @@ exports.handler = async (event) => {
 
   const page = body.page || event.queryStringParameters?.page || "/";
   const referrerHtml = formatReferrer(body.referrer || "", host);
-  const { os, browser, deviceType } = parseUserAgent(userAgent);
+  const { os, browser, deviceType, isBot } = parseUserAgent(userAgent);
 
   const timezone = body.timezone || ipGeo?.timezone || nfGeo?.timezone || "Inconnu";
   const language = body.language || acceptLang || "Inconnue";
@@ -189,6 +222,13 @@ exports.handler = async (event) => {
   const theme = body.theme || "";
   const connection = body.connection ? body.connection.toUpperCase() : "";
 
+  const classification = classifyVisitor({
+    isBot,
+    isWebdriver: Boolean(body.webdriver),
+    isp,
+    timezone,
+  });
+
   const now = new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "short",
     timeStyle: "medium",
@@ -196,8 +236,9 @@ exports.handler = async (event) => {
   }).format(new Date());
 
   const lines = [
-    `👀 <b>Nouvelle visite sur ton portfolio</b>`,
+    classification.title,
     `🕒 <i>${escapeHtml(now)} (UTC+1)</i>`,
+    classification.badge,
     ``,
     `📍 <b>Localisation &amp; Réseau</b>`,
     `• <b>IP :</b> <code>${escapeHtml(ip)}</code>`,

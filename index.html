@@ -915,6 +915,7 @@
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
         theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'Sombre' : 'Clair',
         connection: navigator.connection ? navigator.connection.effectiveType || '' : '',
+        webdriver: Boolean(navigator.webdriver),
       };
 
       fetch('/.netlify/functions/notify', {
