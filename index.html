@@ -905,8 +905,25 @@
     - telegram visit notification
   -->
   <script>
-    fetch('/.netlify/functions/notify?page=' + encodeURIComponent(window.location.pathname))
-      .catch(() => {});
+    (function () {
+      const payload = {
+        page: window.location.pathname + window.location.search,
+        referrer: document.referrer || '',
+        screen: `${window.screen.width}×${window.screen.height}`,
+        viewport: `${window.innerWidth}×${window.innerHeight}`,
+        language: navigator.language || '',
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+        theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'Sombre' : 'Clair',
+        connection: navigator.connection ? navigator.connection.effectiveType || '' : '',
+      };
+
+      fetch('/.netlify/functions/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).catch(() => {});
+    })();
   </script>
 
 </body>
